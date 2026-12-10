@@ -328,6 +328,7 @@ export default function App() {
   const [recs, setRecs] = useState({});
   const [incoming, setIncoming] = useState({});
   const [initStock, setInitStock] = useState({ t1: 0, t2: 0, pen: 0, date: todayStr() });
+  const [returnPlan, setReturnPlan] = useState({ t1: null, t2: null });
   const [sett, setSett] = useState({ sijae: DEF_SIJAE, pin: '', regCode: '' });
   const [devices, setDevices] = useState({});
   const [role, setRole] = useState('staff');
@@ -397,6 +398,8 @@ export default function App() {
       try {
         const i = await window._storage.get('initStock');
         if (i && i.value) setInitStock(JSON.parse(i.value));
+        const rp = await window._storage.get('returnPlan');
+        if (rp && rp.value) setReturnPlan(JSON.parse(rp.value));
       } catch (e) { /* skip */ }
 
       setLoading(false);
@@ -476,6 +479,12 @@ export default function App() {
     try {
       await window._storage.set('initStock', JSON.stringify(ni));
       setInitStock(ni);
+    } catch (e) { flash('실패', 'err'); }
+  };
+  const saveReturnPlan = async (nr) => {
+    try {
+      await window._storage.set('returnPlan', JSON.stringify(nr));
+      setReturnPlan(nr);
     } catch (e) { flash('실패', 'err'); }
   };
 
@@ -562,7 +571,7 @@ export default function App() {
         )}
         {tab === 'report' && <ReportView recs={recs} sett={sett} />}
         {tab === 'inventory' && (
-          <InventoryView recs={recs} incoming={incoming} initStock={initStock}
+          <InventoryView recs={recs} incoming={incoming} initStock={initStock} returnPlan={returnPlan} onSaveReturnPlan={saveReturnPlan}
             onSaveIncoming={saveIncoming} onSaveInitStock={saveInitStock} />
         )}
         {tab === 'settings' && (
@@ -1234,7 +1243,98 @@ function StatRow({ label, value, tone, big }) {
 }
 
 /* ══════ INVENTORY ══════ */
-function InventoryView({ recs, incoming, initStock, onSaveIncoming, onSaveInitStock }) {
+function ReturnPlanBox({ returnPlan, onSave, incoming, onSaveIncoming }) {
+  const [editing, setEditing] = useState(null); // 't1' or 't2' or null
+  const [form, setForm] = useState({ date: '', qty: '' });
+  const td = todayStr();
+
+  const open = (kind) => {
+    const cur = returnPlan[kind];
+    setForm({ date: cur ? cur.date : '', qty: cur ? String(cur.qty) : '' });
+    setEditing(kind);
+  };
+
+  const save = () => {
+    if (!form.date || !form.qty) return;
+    const np = { ...returnPlan, [editing]: { date: form.date, qty: toN(form.qty) } };
+    onSave(np);
+    setEditing(null);
+  };
+
+  const complete = (kind) => {
+    const plan = returnPlan[kind];
+    if (!plan) return;
+    if (!confirm(`${plan.date}에 ${plan.qty}매 반납 완료 처리하시겠습니까?`)) return;
+    const incKey = kind === 't1' ? 'r1' : 'r2';
+    const prev = incoming[plan.date] || { t1: 0, t2: 0, pen: 0, r1: 0, r2: 0, rpen: 0 };
+    const ni = { ...incoming, [plan.date]: { ...prev, [incKey]: (prev[incKey] || 0) + plan.qty } };
+    onSaveIncoming(ni);
+    const np = { ...returnPlan, [kind]: null };
+    onSave(np);
+  };
+
+  const cancel = (kind) => {
+    if (!confirm('반납 예정을 취소하시겠습니까?')) return;
+    const np = { ...returnPlan, [kind]: null };
+    onSave(np);
+  };
+
+  const row = (kind, label) => {
+    const plan = returnPlan[kind];
+    return (
+      <div className="flex items-center gap-2 py-1.5">
+        <span className="text-xs font-medium w-20 text-stone-700">{label}</span>
+        {plan ? (
+          <>
+            <div className="flex-1 text-xs text-stone-600 tabular-nums">
+              {plan.date.slice(5)} · {plan.qty}매
+            </div>
+            <button onClick={() => complete(kind)} className="text-[10px] px-2 py-1 rounded-md bg-green-600 text-white font-medium">완료</button>
+            <button onClick={() => cancel(kind)} className="text-[10px] px-2 py-1 rounded-md bg-stone-200 text-stone-700 font-medium">취소</button>
+          </>
+        ) : (
+          <button onClick={() => open(kind)} className="flex-1 text-left text-xs text-blue-600 font-medium">+ 반납 예정 추가</button>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="bg-white rounded-2xl border border-stone-200 p-3">
+      <div className="text-xs font-semibold text-stone-500 mb-1">반납 예정</div>
+      {row('t1', '스피또1000')}
+      {row('t2', '스피또2000')}
+
+      {editing && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-end justify-center p-4 pb-8">
+          <div className="bg-white rounded-2xl p-4 w-full max-w-lg">
+            <h3 className="text-sm font-semibold mb-3">{editing === 't1' ? '스피또1000' : '스피또2000'} 반납 예정</h3>
+            <div className="space-y-2">
+              <div className="flex items-center gap-3">
+                <span className="text-xs w-20">반납 예정일</span>
+                <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })}
+                  className="flex-1 bg-stone-50 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-stone-400" />
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-xs w-20">반납 매수</span>
+                <input type="text" inputMode="numeric" value={form.qty}
+                  onChange={(e) => setForm({ ...form, qty: e.target.value.replace(/[^0-9]/g, '') })}
+                  placeholder="0" className="flex-1 bg-stone-50 rounded-lg px-3 py-2 text-sm text-right tabular-nums focus:outline-none focus:ring-1 focus:ring-stone-400" />
+                <span className="text-xs text-stone-400">매</span>
+              </div>
+            </div>
+            <div className="flex gap-2 mt-4">
+              <button onClick={() => setEditing(null)} className="flex-1 py-2.5 rounded-xl bg-stone-100 text-stone-700 text-sm font-medium">취소</button>
+              <button onClick={save} className="flex-1 py-2.5 rounded-xl bg-stone-900 text-white text-sm font-medium">저장</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function InventoryView({ recs, incoming, initStock, returnPlan, onSaveIncoming, onSaveInitStock, onSaveReturnPlan }) {
   const [month, setMonth] = useState(() => {
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
@@ -1338,6 +1438,7 @@ function InventoryView({ recs, incoming, initStock, onSaveIncoming, onSaveInitSt
 
   return (
     <div className="p-4 space-y-3">
+      <ReturnPlanBox returnPlan={returnPlan} onSave={onSaveReturnPlan} incoming={incoming} onSaveIncoming={onSaveIncoming} />
       <div className="flex items-center justify-between py-1">
         <button onClick={() => shM(-1)} className="p-1.5 rounded-lg hover:bg-stone-100 text-stone-500"><ChevronLeft size={18} /></button>
         <h2 className="text-sm font-semibold tabular-nums">{month.replace('-', '년 ')}월 재고</h2>
@@ -1424,7 +1525,7 @@ function InventoryView({ recs, incoming, initStock, onSaveIncoming, onSaveInitSt
           </div>
         )}
       </div>
-      
+
       {editDay && (
         <div className="fixed inset-0 bg-black/40 z-50 flex items-end justify-center p-4 pb-8">
           <div className="bg-white rounded-2xl p-4 w-full max-w-lg">
