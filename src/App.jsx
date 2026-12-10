@@ -875,7 +875,7 @@ function InputView({ recs, sett, incoming, initStock, isA, onSave }) {
           </div>
         </div>
       </Sec>
-      
+
       {shift === '야간' && (
         <Sec t="마트 입금액">
           <MoneyIn label="마트 입금액" value={form.martDeposit} onChange={(v) => up('martDeposit', v)} />
@@ -1344,6 +1344,45 @@ function InventoryView({ recs, incoming, initStock, onSaveIncoming, onSaveInitSt
         <button onClick={() => shM(1)} className="p-1.5 rounded-lg hover:bg-stone-100 text-stone-500"><ChevronRight size={18} /></button>
       </div>
 
+
+      <div className="bg-white rounded-2xl border border-stone-200 overflow-hidden">
+        <div className="grid grid-cols-12 gap-0 px-3 py-2 bg-stone-100 text-[9px] font-semibold text-stone-500 uppercase">
+          <div className="col-span-2">날짜</div>
+          <div className="col-span-1 text-center">구분</div>
+          <div className="col-span-3 text-center">1000</div>
+          <div className="col-span-3 text-center">2000</div>
+          <div className="col-span-3 text-center">연금</div>
+        </div>
+        {withStock
+          .filter((d) => d.ds <= td || d.inc.t1 || d.inc.t2 || d.inc.pen || d.sold.t1 || d.sold.t2 || d.sold.pen)
+          .reverse()
+          .map((d) => (
+            <div key={d.ds} className="border-t border-stone-100">
+              <button onClick={() => openEdit(d.ds)} className="w-full grid grid-cols-12 gap-0 px-3 py-1.5 text-[10px] hover:bg-blue-50 text-left">
+                <div className="col-span-2 font-medium">{d.ds.slice(5)}</div>
+                <div className="col-span-1 text-center text-blue-600 font-medium">입고</div>
+                <div className="col-span-3 text-center tabular-nums text-blue-600">{d.inc.t1 || '-'}</div>
+                <div className="col-span-3 text-center tabular-nums text-blue-600">{d.inc.t2 || '-'}</div>
+                <div className="col-span-3 text-center tabular-nums text-blue-600">{d.inc.pen || '-'}</div>
+              </button>
+              <div className="grid grid-cols-12 gap-0 px-3 py-1.5 text-[10px]">
+                <div className="col-span-2" />
+                <div className="col-span-1 text-center text-red-500 font-medium">판매</div>
+                <div className="col-span-3 text-center tabular-nums text-red-500">{d.sold.t1 || '-'}</div>
+                <div className="col-span-3 text-center tabular-nums text-red-500">{d.sold.t2 || '-'}</div>
+                <div className="col-span-3 text-center tabular-nums text-red-500">{d.sold.pen || '-'}</div>
+              </div>
+              <div className="grid grid-cols-12 gap-0 px-3 py-1.5 text-[10px] bg-stone-50">
+                <div className="col-span-2" />
+                <div className="col-span-1 text-center text-stone-600 font-semibold">재고</div>
+                <div className={'col-span-3 text-center tabular-nums font-bold ' + (d.stock.t1 < 10 ? 'text-red-600' : 'text-stone-800')}>{d.stock.t1}</div>
+                <div className={'col-span-3 text-center tabular-nums font-bold ' + (d.stock.t2 < 10 ? 'text-red-600' : 'text-stone-800')}>{d.stock.t2}</div>
+                <div className={'col-span-3 text-center tabular-nums font-bold ' + (d.stock.pen < 10 ? 'text-red-600' : 'text-stone-800')}>{d.stock.pen}</div>
+              </div>
+            </div>
+          ))}
+      </div>
+
       <div className="bg-white rounded-2xl border border-stone-200 p-3">
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-semibold text-stone-500">초기 재고 ({initStock.date})</span>
@@ -1385,45 +1424,7 @@ function InventoryView({ recs, incoming, initStock, onSaveIncoming, onSaveInitSt
           </div>
         )}
       </div>
-
-      <div className="bg-white rounded-2xl border border-stone-200 overflow-hidden">
-        <div className="grid grid-cols-12 gap-0 px-3 py-2 bg-stone-100 text-[9px] font-semibold text-stone-500 uppercase">
-          <div className="col-span-2">날짜</div>
-          <div className="col-span-1 text-center">구분</div>
-          <div className="col-span-3 text-center">1000</div>
-          <div className="col-span-3 text-center">2000</div>
-          <div className="col-span-3 text-center">연금</div>
-        </div>
-        {withStock
-          .filter((d) => d.ds <= td || d.inc.t1 || d.inc.t2 || d.inc.pen || d.sold.t1 || d.sold.t2 || d.sold.pen)
-          .reverse()
-          .map((d) => (
-            <div key={d.ds} className="border-t border-stone-100">
-              <button onClick={() => openEdit(d.ds)} className="w-full grid grid-cols-12 gap-0 px-3 py-1.5 text-[10px] hover:bg-blue-50 text-left">
-                <div className="col-span-2 font-medium">{d.ds.slice(5)}</div>
-                <div className="col-span-1 text-center text-blue-600 font-medium">입고</div>
-                <div className="col-span-3 text-center tabular-nums text-blue-600">{d.inc.t1 || '-'}</div>
-                <div className="col-span-3 text-center tabular-nums text-blue-600">{d.inc.t2 || '-'}</div>
-                <div className="col-span-3 text-center tabular-nums text-blue-600">{d.inc.pen || '-'}</div>
-              </button>
-              <div className="grid grid-cols-12 gap-0 px-3 py-1.5 text-[10px]">
-                <div className="col-span-2" />
-                <div className="col-span-1 text-center text-red-500 font-medium">판매</div>
-                <div className="col-span-3 text-center tabular-nums text-red-500">{d.sold.t1 || '-'}</div>
-                <div className="col-span-3 text-center tabular-nums text-red-500">{d.sold.t2 || '-'}</div>
-                <div className="col-span-3 text-center tabular-nums text-red-500">{d.sold.pen || '-'}</div>
-              </div>
-              <div className="grid grid-cols-12 gap-0 px-3 py-1.5 text-[10px] bg-stone-50">
-                <div className="col-span-2" />
-                <div className="col-span-1 text-center text-stone-600 font-semibold">재고</div>
-                <div className={'col-span-3 text-center tabular-nums font-bold ' + (d.stock.t1 < 10 ? 'text-red-600' : 'text-stone-800')}>{d.stock.t1}</div>
-                <div className={'col-span-3 text-center tabular-nums font-bold ' + (d.stock.t2 < 10 ? 'text-red-600' : 'text-stone-800')}>{d.stock.t2}</div>
-                <div className={'col-span-3 text-center tabular-nums font-bold ' + (d.stock.pen < 10 ? 'text-red-600' : 'text-stone-800')}>{d.stock.pen}</div>
-              </div>
-            </div>
-          ))}
-      </div>
-
+      
       {editDay && (
         <div className="fixed inset-0 bg-black/40 z-50 flex items-end justify-center p-4 pb-8">
           <div className="bg-white rounded-2xl p-4 w-full max-w-lg">
