@@ -636,10 +636,40 @@ function InputView({ recs, sett, incoming, initStock, isA, onSave }) {
       setForm(f);
     } else {
       const a = emptyRec();
-      if (prev) {
-        a.t1s = nextNum(prev.t1e, R1);
-        a.t2s = nextNum(prev.t2e, R2);
-      }
+      // 전 근무들을 거슬러 올라가면서 공백이 아닌 번호 찾기
+      const findPrevStart = (field, max) => {
+        // 1. 가장 가까운 전 근무의 끝번호 찾기 (공백 아닌 것)
+        // 2. 끝번호 공백이면 시작번호 찾기
+        // 3. 그것도 공백이면 더 거슬러 올라가기
+        const shiftIdx = SHIFTS.indexOf(shift);
+        // 같은 날 이전 근무들 확인
+        for (let i = shiftIdx - 1; i >= 0; i--) {
+          const r = recs[dateStr + ':' + SHIFTS[i]];
+          if (r) {
+            const eField = field === 't1s' ? 't1e' : 't2e';
+            const sField = field === 't1s' ? 't1s' : 't2s';
+            if (r[eField] !== '' && r[eField] != null) return nextNum(r[eField], max);
+            if (r[sField] !== '' && r[sField] != null) return r[sField];
+          }
+        }
+        // 전날들 거슬러 올라가기 (최대 30일)
+        let d = addD(dateStr, -1);
+        for (let day = 0; day < 30; day++) {
+          for (let i = SHIFTS.length - 1; i >= 0; i--) {
+            const r = recs[d + ':' + SHIFTS[i]];
+            if (r) {
+              const eField = field === 't1s' ? 't1e' : 't2e';
+              const sField = field === 't1s' ? 't1s' : 't2s';
+              if (r[eField] !== '' && r[eField] != null) return nextNum(r[eField], max);
+              if (r[sField] !== '' && r[sField] != null) return r[sField];
+            }
+          }
+          d = addD(d, -1);
+        }
+        return '';
+      };
+      a.t1s = findPrevStart('t1s', R1);
+      a.t2s = findPrevStart('t2s', R2);
       setForm(a);
     }
     setDirty(false);
