@@ -96,6 +96,15 @@ function nextNum(end, roll) {
   if (isNaN(n) || n <= 0) return '';
   return String((n % roll) + 1);
 }
+// 매수를 권/장으로 변환
+function toRS(n, unit) {
+  const v = Math.max(0, n || 0);
+  return { r: Math.floor(v / unit), s: v % unit };
+}
+// 권/장을 매수로 변환
+function rsToN(r, s, unit) {
+  return (toN(r) * unit) + toN(s);
+}
 function t1Cnt(s, e, rolls) {
   if (s === '' || e === '' || s == null || e == null) return 0;
   const a = Number(s), b = Number(e);
@@ -1245,18 +1254,27 @@ function StatRow({ label, value, tone, big }) {
 /* ══════ INVENTORY ══════ */
 function ReturnPlanBox({ returnPlan, onSave, incoming, onSaveIncoming }) {
   const [editing, setEditing] = useState(null); // 't1' or 't2' or null
-  const [form, setForm] = useState({ date: '', qty: '' });
+  const [form, setForm] = useState({ date: '', r: '', s: '' });
   const td = todayStr();
 
   const open = (kind) => {
     const cur = returnPlan[kind];
-    setForm({ date: cur ? cur.date : '', qty: cur ? String(cur.qty) : '' });
+    const unit = kind === 't1' ? 200 : 100;
+    const rs = cur ? toRS(cur.qty, unit) : { r: 0, s: 0 };
+    setForm({ 
+      date: cur ? cur.date : '', 
+      r: cur && rs.r ? String(rs.r) : '', 
+      s: cur && rs.s ? String(rs.s) : '' 
+    });
     setEditing(kind);
   };
 
   const save = () => {
-    if (!form.date || !form.qty) return;
-    const np = { ...returnPlan, [editing]: { date: form.date, qty: toN(form.qty) } };
+    if (!form.date || (!form.r && !form.s)) return;
+    const unit = editing === 't1' ? 200 : 100;
+    const qty = rsToN(form.r, form.s, unit);
+    if (qty <= 0) return;
+    const np = { ...returnPlan, [editing]: { date: form.date, qty } };
     onSave(np);
     setEditing(null);
   };
@@ -1264,7 +1282,9 @@ function ReturnPlanBox({ returnPlan, onSave, incoming, onSaveIncoming }) {
   const complete = (kind) => {
     const plan = returnPlan[kind];
     if (!plan) return;
-    if (!confirm(`${plan.date}에 ${plan.qty}매 반납 완료 처리하시겠습니까?`)) return;
+    const unit = kind === 't1' ? 200 : 100;
+    const rs = toRS(plan.qty, unit);
+    if (!confirm(`${plan.date}에 ${rs.r}권 ${rs.s}장 반납 완료 처리하시겠습니까?`)) return;
     const incKey = kind === 't1' ? 'r1' : 'r2';
     const prev = incoming[plan.date] || { t1: 0, t2: 0, pen: 0, r1: 0, r2: 0, rpen: 0 };
     const ni = { ...incoming, [plan.date]: { ...prev, [incKey]: (prev[incKey] || 0) + plan.qty } };
@@ -1287,7 +1307,7 @@ function ReturnPlanBox({ returnPlan, onSave, incoming, onSaveIncoming }) {
         {plan ? (
           <>
             <div className="flex-1 text-xs text-stone-600 tabular-nums">
-              {plan.date.slice(5)} · {plan.qty}매
+              {plan.date.slice(5)} · {toRS(plan.qty, kind === 't1' ? 200 : 100).r}권 {toRS(plan.qty, kind === 't1' ? 200 : 100).s}장
             </div>
             <button onClick={() => complete(kind)} className="text-[10px] px-2 py-1 rounded-md bg-green-600 text-white font-medium">완료</button>
             <button onClick={() => cancel(kind)} className="text-[10px] px-2 py-1 rounded-md bg-stone-200 text-stone-700 font-medium">취소</button>
@@ -1315,12 +1335,16 @@ function ReturnPlanBox({ returnPlan, onSave, incoming, onSaveIncoming }) {
                 <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })}
                   className="flex-1 bg-stone-50 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-stone-400" />
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
                 <span className="text-xs w-20">반납 매수</span>
-                <input type="text" inputMode="numeric" value={form.qty}
-                  onChange={(e) => setForm({ ...form, qty: e.target.value.replace(/[^0-9]/g, '') })}
-                  placeholder="0" className="flex-1 bg-stone-50 rounded-lg px-3 py-2 text-sm text-right tabular-nums focus:outline-none focus:ring-1 focus:ring-stone-400" />
-                <span className="text-xs text-stone-400">매</span>
+                <input type="text" inputMode="numeric" value={form.r}
+                  onChange={(e) => setForm({ ...form, r: e.target.value.replace(/[^0-9]/g, '') })}
+                  placeholder="0" className="w-16 bg-stone-50 rounded-lg px-2 py-2 text-sm text-right tabular-nums focus:outline-none focus:ring-1 focus:ring-stone-400" />
+                <span className="text-xs text-stone-400">권</span>
+                <input type="text" inputMode="numeric" value={form.s}
+                  onChange={(e) => setForm({ ...form, s: e.target.value.replace(/[^0-9]/g, '') })}
+                  placeholder="0" className="w-16 bg-stone-50 rounded-lg px-2 py-2 text-sm text-right tabular-nums focus:outline-none focus:ring-1 focus:ring-stone-400" />
+                <span className="text-xs text-stone-400">장</span>
               </div>
             </div>
             <div className="flex gap-2 mt-4">
@@ -1342,7 +1366,10 @@ function InventoryView({ recs, incoming, initStock, returnPlan, onSaveIncoming, 
   const [editInit, setEditInit] = useState(false);
   const [initF, setInitF] = useState(initStock);
   const [editDay, setEditDay] = useState(null);
-  const [incF, setIncF] = useState({ t1: '', t2: '', pen: '', r1: '', r2: '', rpen: '' });
+  const [incF, setIncF] = useState({ 
+    t1_r: '', t1_s: '', t2_r: '', t2_s: '', pen_r: '', pen_s: '',
+    r1_r: '', r1_s: '', r2_r: '', r2_s: '', rpen_r: '', rpen_s: ''
+  });
 
   const shM = (delta) => {
     const [y, m] = month.split('-').map(Number);
@@ -1414,21 +1441,31 @@ function InventoryView({ recs, incoming, initStock, returnPlan, onSaveIncoming, 
 
   const openEdit = (ds) => {
     const inc = incoming[ds] || { t1: 0, t2: 0, pen: 0, r1: 0, r2: 0, rpen: 0 };
+    const t1RS = toRS(inc.t1, 200);
+    const t2RS = toRS(inc.t2, 100);
+    const penRS = toRS(inc.pen, 5);
+    const r1RS = toRS(inc.r1, 200);
+    const r2RS = toRS(inc.r2, 100);
+    const rpenRS = toRS(inc.rpen, 5);
     setIncF({
-      t1: inc.t1 ? String(inc.t1) : '',
-      t2: inc.t2 ? String(inc.t2) : '',
-      pen: inc.pen ? String(inc.pen) : '',
-      r1: inc.r1 ? String(inc.r1) : '',
-      r2: inc.r2 ? String(inc.r2) : '',
-      rpen: inc.rpen ? String(inc.rpen) : ''
+      t1_r: t1RS.r ? String(t1RS.r) : '', t1_s: t1RS.s ? String(t1RS.s) : '',
+      t2_r: t2RS.r ? String(t2RS.r) : '', t2_s: t2RS.s ? String(t2RS.s) : '',
+      pen_r: penRS.r ? String(penRS.r) : '', pen_s: penRS.s ? String(penRS.s) : '',
+      r1_r: r1RS.r ? String(r1RS.r) : '', r1_s: r1RS.s ? String(r1RS.s) : '',
+      r2_r: r2RS.r ? String(r2RS.r) : '', r2_s: r2RS.s ? String(r2RS.s) : '',
+      rpen_r: rpenRS.r ? String(rpenRS.r) : '', rpen_s: rpenRS.s ? String(rpenRS.s) : '',
     });
     setEditDay(ds);
   };
 
   const saveEdit = () => {
     const ni = { ...incoming, [editDay]: {
-      t1: toN(incF.t1), t2: toN(incF.t2), pen: toN(incF.pen),
-      r1: toN(incF.r1), r2: toN(incF.r2), rpen: toN(incF.rpen)
+      t1: rsToN(incF.t1_r, incF.t1_s, 200),
+      t2: rsToN(incF.t2_r, incF.t2_s, 100),
+      pen: rsToN(incF.pen_r, incF.pen_s, 5),
+      r1: rsToN(incF.r1_r, incF.r1_s, 200),
+      r2: rsToN(incF.r2_r, incF.r2_s, 100),
+      rpen: rsToN(incF.rpen_r, incF.rpen_s, 5),
     }};
     onSaveIncoming(ni);
     setEditDay(null);
@@ -1462,23 +1499,44 @@ function InventoryView({ recs, incoming, initStock, returnPlan, onSaveIncoming, 
               <button onClick={() => openEdit(d.ds)} className="w-full grid grid-cols-12 gap-0 px-3 py-1.5 text-[10px] hover:bg-blue-50 text-left">
                 <div className="col-span-2 font-medium">{d.ds.slice(5)}</div>
                 <div className="col-span-1 text-center text-blue-600 font-medium">입고</div>
-                <div className="col-span-3 text-center tabular-nums text-blue-600">{d.inc.t1 || '-'}</div>
-                <div className="col-span-3 text-center tabular-nums text-blue-600">{d.inc.t2 || '-'}</div>
-                <div className="col-span-3 text-center tabular-nums text-blue-600">{d.inc.pen || '-'}</div>
+                <div className="col-span-3 text-center tabular-nums text-blue-600">
+                {d.inc.t1 || '-'}
+                </div>
+                <div className="col-span-3 text-center tabular-nums text-blue-600">
+                {d.inc.t2 || '-'}
+                </div>
+                <div className="col-span-3 text-center tabular-nums text-blue-600">
+                {d.inc.pen || '-'}
+                </div>
               </button>
               <div className="grid grid-cols-12 gap-0 px-3 py-1.5 text-[10px]">
                 <div className="col-span-2" />
                 <div className="col-span-1 text-center text-red-500 font-medium">판매</div>
-                <div className="col-span-3 text-center tabular-nums text-red-500">{d.sold.t1 || '-'}</div>
-                <div className="col-span-3 text-center tabular-nums text-red-500">{d.sold.t2 || '-'}</div>
-                <div className="col-span-3 text-center tabular-nums text-red-500">{d.sold.pen || '-'}</div>
+                <div className="col-span-3 text-center tabular-nums text-red-500">
+                {d.sold.t1 || '-'}
+                </div>
+                <div className="col-span-3 text-center tabular-nums text-red-500">
+                {d.sold.t2 || '-'}
+                </div>
+                <div className="col-span-3 text-center tabular-nums text-red-500">
+                {d.sold.pen || '-'}
+                </div>
               </div>
               <div className="grid grid-cols-12 gap-0 px-3 py-1.5 text-[10px] bg-stone-50">
                 <div className="col-span-2" />
                 <div className="col-span-1 text-center text-stone-600 font-semibold">재고</div>
-                <div className={'col-span-3 text-center tabular-nums font-bold ' + (d.stock.t1 < 10 ? 'text-red-600' : 'text-stone-800')}>{d.stock.t1}</div>
-                <div className={'col-span-3 text-center tabular-nums font-bold ' + (d.stock.t2 < 10 ? 'text-red-600' : 'text-stone-800')}>{d.stock.t2}</div>
-                <div className={'col-span-3 text-center tabular-nums font-bold ' + (d.stock.pen < 10 ? 'text-red-600' : 'text-stone-800')}>{d.stock.pen}</div>
+                <div className={'col-span-3 text-center tabular-nums font-bold ' + (d.stock.t1 < 10 ? 'text-red-600' : 'text-stone-800')}>
+                  <div>{toRS(d.stock.t1, 200).r} 권</div>
+                  <div>{toRS(d.stock.t1, 200).s} 장</div>
+                </div>
+                <div className={'col-span-3 text-center tabular-nums font-bold ' + (d.stock.t2 < 10 ? 'text-red-600' : 'text-stone-800')}>
+                  <div>{toRS(d.stock.t2, 100).r} 권</div>
+                  <div>{toRS(d.stock.t2, 100).s} 장</div>
+                </div>
+                <div className={'col-span-3 text-center tabular-nums font-bold ' + (d.stock.pen < 10 ? 'text-red-600' : 'text-stone-800')}>
+                  <div>{toRS(d.stock.pen, 5).r} 세트</div>
+                  <div>{toRS(d.stock.pen, 5).s} 장</div>
+                </div>
               </div>
             </div>
           ))}
@@ -1534,13 +1592,17 @@ function InventoryView({ recs, incoming, initStock, returnPlan, onSaveIncoming, 
               <div>
                 <div className="text-xs font-semibold text-blue-600 mb-2">📦 입고</div>
                 <div className="space-y-2">
-                  {[['t1', '스피또1000'], ['t2', '스피또2000'], ['pen', '연금복권']].map(([k, l]) => (
-                    <div key={k} className="flex items-center gap-3">
-                      <span className="text-xs w-20">{l}</span>
-                      <input type="text" inputMode="numeric" value={incF[k]}
-                        onChange={(e) => setIncF((p) => ({ ...p, [k]: e.target.value.replace(/[^0-9]/g, '') }))}
-                        placeholder="0" className="flex-1 bg-stone-50 rounded-lg px-3 py-2 text-sm text-right tabular-nums focus:outline-none focus:ring-1 focus:ring-stone-400" />
-                      <span className="text-xs text-stone-400">매</span>
+                  {[['t1', '스피또1000', 200, '권'], ['t2', '스피또2000', 100, '권'], ['pen', '연금복권', 5, '세트']].map(([k, l, unit, uLbl]) => (
+                    <div key={k} className="flex items-center gap-2">
+                      <span className="text-xs w-16">{l}</span>
+                      <input type="text" inputMode="numeric" value={incF[k + '_r']}
+                        onChange={(e) => setIncF((p) => ({ ...p, [k + '_r']: e.target.value.replace(/[^0-9]/g, '') }))}
+                        placeholder="0" className="w-14 bg-stone-50 rounded-lg px-2 py-2 text-sm text-right tabular-nums focus:outline-none focus:ring-1 focus:ring-stone-400" />
+                      <span className="text-xs text-stone-400">{uLbl}</span>
+                      <input type="text" inputMode="numeric" value={incF[k + '_s']}
+                        onChange={(e) => setIncF((p) => ({ ...p, [k + '_s']: e.target.value.replace(/[^0-9]/g, '') }))}
+                        placeholder="0" className="w-14 bg-stone-50 rounded-lg px-2 py-2 text-sm text-right tabular-nums focus:outline-none focus:ring-1 focus:ring-stone-400" />
+                      <span className="text-xs text-stone-400">장</span>
                     </div>
                   ))}
                 </div>
@@ -1548,13 +1610,17 @@ function InventoryView({ recs, incoming, initStock, returnPlan, onSaveIncoming, 
               <div className="border-t border-stone-100 pt-3">
                 <div className="text-xs font-semibold text-red-500 mb-2">↩️ 반납</div>
                 <div className="space-y-2">
-                  {[['r1', '스피또1000'], ['r2', '스피또2000'], ['rpen', '연금복권']].map(([k, l]) => (
-                    <div key={k} className="flex items-center gap-3">
-                      <span className="text-xs w-20">{l}</span>
-                      <input type="text" inputMode="numeric" value={incF[k]}
-                        onChange={(e) => setIncF((p) => ({ ...p, [k]: e.target.value.replace(/[^0-9]/g, '') }))}
-                        placeholder="0" className="flex-1 bg-stone-50 rounded-lg px-3 py-2 text-sm text-right tabular-nums focus:outline-none focus:ring-1 focus:ring-stone-400" />
-                      <span className="text-xs text-stone-400">매</span>
+                  {[['r1', '스피또1000', 200, '권'], ['r2', '스피또2000', 100, '권'], ['rpen', '연금복권', 5, '세트']].map(([k, l, unit, uLbl]) => (
+                    <div key={k} className="flex items-center gap-2">
+                      <span className="text-xs w-16">{l}</span>
+                      <input type="text" inputMode="numeric" value={incF[k + '_r']}
+                        onChange={(e) => setIncF((p) => ({ ...p, [k + '_r']: e.target.value.replace(/[^0-9]/g, '') }))}
+                        placeholder="0" className="w-14 bg-stone-50 rounded-lg px-2 py-2 text-sm text-right tabular-nums focus:outline-none focus:ring-1 focus:ring-stone-400" />
+                      <span className="text-xs text-stone-400">{uLbl}</span>
+                      <input type="text" inputMode="numeric" value={incF[k + '_s']}
+                        onChange={(e) => setIncF((p) => ({ ...p, [k + '_s']: e.target.value.replace(/[^0-9]/g, '') }))}
+                        placeholder="0" className="w-14 bg-stone-50 rounded-lg px-2 py-2 text-sm text-right tabular-nums focus:outline-none focus:ring-1 focus:ring-stone-400" />
+                      <span className="text-xs text-stone-400">장</span>
                     </div>
                   ))}
                 </div>
