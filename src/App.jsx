@@ -151,6 +151,7 @@ function emptyRec() {
     t1Rolls: '', t2Rolls: '',
     b50k: '', b10k: '', b5k: '', b1k: '', bEtc: '',
     note: '', handover: '', martDeposit: '',
+    chkS1: '', chkS2: '', chkPSet: '', chkPSingle: '',
   };
 }
 function getCash(r) {
@@ -624,7 +625,7 @@ export default function App() {
 /* ══════ INPUT VIEW ══════ */
 function InputView({ recs, sett, incoming, initStock, isA, onSave }) {
   const [dateStr, setDate] = useState(todayStr());
-  const [stockCheck, setStockCheck] = useState({ s1: '', s2: '', pSet: '', pSingle: '' });
+  // stockCheck는 form에 통합되어 저장됨
   
   // 근무자 모드면 날짜를 항상 오늘로 고정
   useEffect(() => {
@@ -861,32 +862,32 @@ function InputView({ recs, sett, incoming, initStock, isA, onSave }) {
         <div className="bg-white border border-stone-900 rounded-xl p-3 space-y-2">
           <div className="flex items-center gap-2">
             <span className="text-xs font-medium w-20 text-stone-600">스피또1000</span>
-            <input type="text" inputMode="numeric" value={stockCheck.s1}
-              onChange={(e) => setStockCheck({ ...stockCheck, s1: e.target.value.replace(/[^0-9]/g, '') })}
+            <input type="text" inputMode="numeric" value={form.chkS1}
+              onChange={(e) => up('chkS1', e.target.value.replace(/[^0-9]/g, ''))}
               placeholder="0"
               className="flex-1 bg-stone-50 rounded-lg px-2 py-1.5 text-xs text-right tabular-nums focus:outline-none focus:ring-1 focus:ring-stone-400" />
             <span className="text-xs text-stone-500 w-4">매</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-medium w-20 text-stone-600">스피또2000</span>
-            <input type="text" inputMode="numeric" value={stockCheck.s2}
-              onChange={(e) => setStockCheck({ ...stockCheck, s2: e.target.value.replace(/[^0-9]/g, '') })}
+            <input type="text" inputMode="numeric" value={form.chkS2}
+              onChange={(e) => up('chkS2', e.target.value.replace(/[^0-9]/g, ''))}
               placeholder="0"
               className="flex-1 bg-stone-50 rounded-lg px-2 py-1.5 text-xs text-right tabular-nums focus:outline-none focus:ring-1 focus:ring-stone-400" />
             <span className="text-xs text-stone-500 w-4">매</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-medium w-20 text-stone-600">연금 세트</span>
-            <input type="text" inputMode="numeric" value={stockCheck.pSet}
-              onChange={(e) => setStockCheck({ ...stockCheck, pSet: e.target.value.replace(/[^0-9]/g, '') })}
+            <input type="text" inputMode="numeric" value={form.chkPSet}
+              onChange={(e) => up('chkPSet', e.target.value.replace(/[^0-9]/g, ''))}
               placeholder="0"
               className="flex-1 bg-stone-50 rounded-lg px-2 py-1.5 text-xs text-right tabular-nums focus:outline-none focus:ring-1 focus:ring-stone-400" />
             <span className="text-xs text-stone-500 w-4">개</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-medium w-20 text-stone-600">연금 낱장</span>
-            <input type="text" inputMode="numeric" value={stockCheck.pSingle}
-              onChange={(e) => setStockCheck({ ...stockCheck, pSingle: e.target.value.replace(/[^0-9]/g, '') })}
+            <input type="text" inputMode="numeric" value={form.chkPSingle}
+              onChange={(e) => up('chkPSingle', e.target.value.replace(/[^0-9]/g, ''))}
               placeholder="0"
               className="flex-1 bg-stone-50 rounded-lg px-2 py-1.5 text-xs text-right tabular-nums focus:outline-none focus:ring-1 focus:ring-stone-400" />
             <span className="text-xs text-stone-500 w-4">개</span>
